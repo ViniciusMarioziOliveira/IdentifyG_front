@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IdentifyG — Encontre o jogo que você esqueceu</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+    <link rel="icon" href="img/IdentifyG_logo.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Syne+Mono&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="grid-bg"></div>
+
+    <!-- ══ HEADER ══ -->
+    <header>
+        <div class="header-inner">
+            <div style="display:flex; align-items:center; gap:14px;">
+                <div class="logo-mark">
+                    <img src="img/IdentifyG_logo.png">
+                </div>
+                <div>
+                    <div class="logo-wordmark">Identify<span>G</span></div>
+                    <div class="logo-tagline">Game Identifier</div>
+                </div>
+            </div>
+
+            <nav style="display:flex; align-items:center; gap:32px;">
+                <a href="#">Como funciona</a>
+                <a href="#">Exemplos</a>
+                <a href="#">Sobre</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ══ MAIN ══ -->
+    <main class="max-w-container relative z-10" style="padding-top: 80px; padding-bottom: 80px;">
+
+        <!-- HERO GLOW -->
+        <div class="hero-glow"></div>
+
+        <!-- ── HERO ── -->
+        <section style="text-align:center; margin-bottom:64px; position:relative;">
+
+            <div style="margin-bottom:24px;">
+                <span class="badge">
+                    <span class="badge-dot"></span>
+                    A IA ideal para <strong>você</strong> que não lembra nomes
+                </span>
+            </div>
+
+            <h2 class="hero-title" style="margin-bottom:20px;">
+                Qual era aquele<br><span class="accent">jogo</span> mesmo?
+            </h2>
+
+            <p style="font-size:17px; color:var(--muted); max-width:520px; margin:0 auto; line-height:1.65;">
+                Descreva o que você lembra — cenário, mecânica, personagem, plataforma — e nossa IA identifica o jogo.
+            </p>
+
+        </section>
+
+        <!-- ── INPUT ── -->
+        <div class="max-w-form" style="margin-bottom:72px;">
+            <div class="input-card">
+
+                <div class="input-toolbar">
+                    <span class="input-label">
+                        <i class="fa-solid fa-terminal"></i>
+                        DESCREVA O JOGO
+                    </span>
+                    <span class="shortcut-hint">Ctrl + Enter para enviar</span>
+                </div>
+
+                <textarea
+                    id="game-prompt"
+                    rows="6"
+                    placeholder="Ex: Um jogo de PS2 onde você controla um macaco com um capacete de luz que atira raios..."></textarea>
+
+                <div class="input-footer">
+                    <span class="char-count"><span id="char-count">0</span> caracteres</span>
+                    <button onclick="identificarJogo()"
+                            id="btn-identificar"
+                            class="btn-primary">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <span id="btn-text">Identificar Jogo</span>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ── LOADING ── -->
+        <div id="loading-state" class="hidden max-w-form" style="margin: 0 auto; text-align:center; padding: 60px 0;">
+            <div style="display:inline-flex; flex-direction:column; align-items:center; gap:20px;">
+                <div style="display:flex; align-items:center; gap:16px;">
+                    <div class="loading-ring"></div>
+                    <div class="loading-bars">
+                        <span></span><span></span><span></span><span></span><span></span>
+                    </div>
+                </div>
+                <div>
+                    <p style="color:#e4e8ef; font-family:'Rajdhani',sans-serif; font-size:18px; font-weight:600; letter-spacing:.04em;">Analisando sua descrição...</p>
+                    <p style="color:var(--muted); font-size:13px; margin-top:4px; font-family:'Syne Mono',monospace;">A IA está vasculhando memórias de milhares de jogos</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── RESULTS ── -->
+        <div id="results-container" class="hidden">
+            <div class="section-header max-w-form" style="margin-left:auto; margin-right:auto;">
+                <span class="section-title">Jogos Encontrados</span>
+                <button onclick="reiniciar()" class="btn-ghost">
+                    <i class="fa-solid fa-rotate"></i>
+                    Nova Busca
+                </button>
+            </div>
+
+            <div id="results-grid" class="max-w-form" style="margin:0 auto;">
+                <!-- Cards inseridos via JS -->
+            </div>
+        </div>
+
+        <!-- ── ERROR ── -->
+        <div id="error-message" class="hidden max-w-form" style="margin: 24px auto 0;">
+        </div>
+
+    </main>
+
+    <!-- ══ FOOTER ══ -->
+    <footer>
+        <div class="footer-brand">IdentifyG</div>
+        <p style="font-size:11px; color:var(--muted); margin-top:6px; font-family:'Syne Mono',monospace;">
+            As sugestões são geradas por IA e podem conter imprecisões.
+        </p>
+    </footer>
+
+    <!-- ══ JAVASCRIPT ══ -->
+    <script>
+    /* ──────────────────────────────────────────
+       CONFIG
+    ────────────────────────────────────────── */
+    const API_URL = "https://identify-g-back.vercel.app/identify";
+
+    /* ──────────────────────────────────────────
+       CHAR COUNTER
+    ────────────────────────────────────────── */
+    const textarea   = document.getElementById('game-prompt');
+    const charCountEl = document.getElementById('char-count');
+
+    textarea.addEventListener('input', () => {
+        charCountEl.textContent = textarea.value.length;
+    });
+
+    /* ──────────────────────────────────────────
+       KEYBOARD SHORTCUT
+    ────────────────────────────────────────── */
+    textarea.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) identificarJogo();
+    });
+
+    /* ──────────────────────────────────────────
+       QUICK EXAMPLES
+    ────────────────────────────────────────── */
+    function addExample(texto) {
+        textarea.value = texto;
+        charCountEl.textContent = texto.length;
+    }
+
+    /* ──────────────────────────────────────────
+       MAIN — IDENTIFY GAME
+    ────────────────────────────────────────── */
+    async function identificarJogo() {
+        const descricao = textarea.value.trim();
+
+        if (!descricao || descricao.length < 10) {
+            mostrarErro("Descreva o jogo com pelo menos 10 caracteres.");
+            return;
+        }
+
+        // Reset states
+        document.getElementById('loading-state').classList.remove('hidden');
+        document.getElementById('results-container').classList.add('hidden');
+        document.getElementById('error-message').classList.add('hidden');
+
+        const btn     = document.getElementById('btn-identificar');
+        const btnText = document.getElementById('btn-text');
+
+        btn.disabled = true;
+        btnText.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Buscando...`;
+
+        try {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pistas: descricao })
+            });
+
+            const data = await response.json();
+
+            if (data.status === 'success') {
+                exibirResultadoStream(data.resultado);
+            } else {
+                mostrarErro(data.message || "Não foi possível identificar o jogo.");
+            }
+
+        } catch (err) {
+            console.error(err);
+            mostrarErro("Erro ao conectar com o servidor. Verifique se sua API está online.");
+        } finally {
+            document.getElementById('loading-state').classList.add('hidden');
+            btn.disabled  = false;
+            btnText.innerHTML = `<i class="fa-solid fa-magnifying-glass"></i> Identificar Jogo`;
+        }
+    }
+
+    /* ──────────────────────────────────────────
+       STREAMING RENDER
+       Splits text into tokens and animates each
+       one with a short staggered delay, mimicking
+       ChatGPT / Grok streaming output.
+    ────────────────────────────────────────── */
+    function exibirResultadoStream(texto) {
+        const grid = document.getElementById('results-grid');
+
+        // Build the card shell
+        grid.innerHTML = `
+            <div class="result-card">
+                <div class="result-header">
+                    <div class="result-icon">
+                        <i class="fa-solid fa-gamepad"></i>
+                    </div>
+                    <div>
+                        <div class="result-title">Resultado da IA</div>
+                        <div class="result-subtitle">Possíveis jogos encontrados com base na sua descrição</div>
+                    </div>
+                </div>
+                <div class="result-body">
+                    <div class="stream-output" id="stream-text"></div>
+                </div>
+            </div>
+        `;
+
+        document.getElementById('results-container').classList.remove('hidden');
+        document.getElementById('results-container').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+        const target = document.getElementById('stream-text');
+
+        /* Add blinking cursor placeholder */
+        const cursor = document.createElement('span');
+        cursor.className = 'stream-cursor';
+        target.appendChild(cursor);
+
+        /* Split text into words + whitespace tokens preserving newlines */
+        const tokens = texto.match(/\S+|\s+/g) || [];
+
+        const BASE_DELAY    = 18;   // ms between tokens
+        const JITTER        = 12;   // random extra ms
+        const BURST_EVERY   = 4;    // render N tokens per frame burst
+        const PAUSE_AT_STOP = 120;  // ms pause at sentence-ending punctuation
+
+        let accumulated = 0;
+
+        tokens.forEach((token, i) => {
+            /* Add natural pause after sentence punctuation */
+            const prevToken = tokens[i - 1] || '';
+            const extraPause = /[.!?]$/.test(prevToken.trim()) ? PAUSE_AT_STOP : 0;
+
+            /* Burst: reduce delay every BURST_EVERY tokens slightly */
+            const burstBonus = i % BURST_EVERY === 0 ? 0 : -6;
+
+            const delay = accumulated + BASE_DELAY + Math.random() * JITTER + extraPause + burstBonus;
+            accumulated = delay;
+
+            setTimeout(() => {
+                cursor.remove(); // detach cursor
+
+                const span = document.createElement('span');
+                span.className = 'token';
+                span.style.animationDelay = '0ms';
+
+                /* Preserve line breaks */
+                if (/\n/.test(token)) {
+                    token.split('\n').forEach((part, j, arr) => {
+                        if (part) {
+                            const t = document.createElement('span');
+                            t.className = 'token';
+                            t.textContent = part;
+                            target.appendChild(t);
+                        }
+                        if (j < arr.length - 1) target.appendChild(document.createElement('br'));
+                    });
+                } else {
+                    span.textContent = token;
+                    target.appendChild(span);
+                }
+
+                // Re-append cursor at end
+                if (i < tokens.length - 1) {
+                    target.appendChild(cursor);
+                }
+                // Last token: remove cursor after small delay
+                if (i === tokens.length - 1) {
+                    setTimeout(() => cursor.remove(), 800);
+                }
+
+            }, delay);
+        });
+    }
+
+    /* ──────────────────────────────────────────
+       ERROR
+    ────────────────────────────────────────── */
+    function mostrarErro(msg) {
+        const el = document.getElementById('error-message');
+        el.innerHTML = `
+            <div class="error-box">
+                <i class="fa-solid fa-circle-exclamation" style="font-size:18px; flex-shrink:0;"></i>
+                <span>${msg}</span>
+            </div>
+        `;
+        el.classList.remove('hidden');
+    }
+
+    /* ──────────────────────────────────────────
+       RESET
+    ────────────────────────────────────────── */
+    function reiniciar() {
+        document.getElementById('results-container').classList.add('hidden');
+        document.getElementById('error-message').classList.add('hidden');
+        textarea.value = '';
+        charCountEl.textContent = '0';
+        textarea.focus();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    </script>
+
+</body>
+</html>
